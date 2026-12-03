@@ -22,6 +22,9 @@ tasks.withType<JavaCompile>().configureEach {
 application {
     mainClass.set("org.example.Controller")
 }
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
+}
 // Fat-Jar, damit die Skripte ohne Gradle-Aufruf funktionieren.
 val fatJar by tasks.registering(Jar::class) {
     archiveFileName.set("vs-lab3.jar")

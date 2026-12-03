@@ -12,6 +12,12 @@ import java.util.List;
 
 public class Common {
 
+    // Message Definition
+    record Message(String type, int sender, long value, String txt) {}   // type: "I" (Explorer) oder "E" (Echo)
+    
+    // Node State
+    record NodeState(int storage, boolean informed) {};
+
     // 1. Die Baupläne exakt passend zu deiner network.json
     public record Node(int id, String label, String ip, int port) {}
     record Edge(int source, int target, int weight) {}
@@ -24,7 +30,7 @@ public class Common {
         Gson gson = new Gson();
 
         // 3. Datei sauber aus src/main/resources laden
-        InputStream inputStream = Deployment.class.getClassLoader().getResourceAsStream("network.json");
+        InputStream inputStream = Common.class.getClassLoader().getResourceAsStream("network.json");
 
         if (inputStream == null) {
             System.err.println("Fehler: network.json wurde im resources-Ordner nicht gefunden!");
@@ -60,12 +66,8 @@ public class Common {
         List<Process> processes = new ArrayList<>();
 
         for (Node node : graph.nodes()){
-            // identify neighbor nodes and edges and pass as args to new process
-            // TODO
-            // args = {my_node, neighbor_nodes, neighbor_edges, my_storage_size}
-
             // create process for each node with Java ProcessBuilder
-            ProcessBuilder pb = new ProcessBuilder("bash", "src/main/resources/start_node.sh", Integer.toString(node.id()));
+            ProcessBuilder pb = new ProcessBuilder("bash", "src/main/resources/start_node.sh", Integer.toString(node.id()), node.ip());
             pb.inheritIO(); // Optional: Leitet den ping-Output direkt in die IntelliJ-Konsole um
             processes.add(pb.start());
 
