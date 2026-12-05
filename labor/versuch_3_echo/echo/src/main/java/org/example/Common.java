@@ -14,9 +14,10 @@ public class Common {
 
     // Message Definition
     record Message(String type, int sender, long value, String txt) {}   // type: "I" (Explorer) oder "E" (Echo)
-    
-    // Node State
-    record NodeState(int storage, boolean informed) {};
+
+    // Log Event
+    // kind: "SEND", "RECV", "STATE"
+    record LogEvent(int node_id, long ts, String kind, int from, int to, String msgType, long value, boolean informed, int storage, int neigh_informed, Common.Node upward_node) {}
 
     // 1. Die Baupläne exakt passend zu deiner network.json
     public record Node(int id, String label, String ip, int port) {}

@@ -9,10 +9,7 @@ import java.net.InetAddress;
 import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
 
 import com.google.gson.Gson;
 
@@ -20,8 +17,6 @@ import com.google.gson.Gson;
 public class Controller {
 
     private final Gson gson = new Gson();
-    private DatagramSocket socket;
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
  
     public static void main(String[] args) throws IOException {
         System.out.println("Deployment of Simulation of Distributed Network.");
@@ -83,12 +78,9 @@ public class Controller {
             }
 
             String json = new String(packet.getData(), 0, packet.getLength(), StandardCharsets.UTF_8);
-            Common.Message msg = gson.fromJson(json, Common.Message.class);
+            Common.LogEvent log = gson.fromJson(json, Common.LogEvent.class);
 
-            switch (msg.type()){
-                case "Log" -> System.out.println(msg.txt());
-                default -> System.out.println("Unbkannt: " + json);
-            }
+            System.out.println(log);
         }
 
     }
