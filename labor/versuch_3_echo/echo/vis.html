@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Echo-Algorithmus</title>
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  #toolbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #f0f0f0; }
+  #slider { flex: 1; }
+  #info { min-width: 260px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  #main { display: flex; }
+  #wrap { position: relative; flex: 1; }
+  #legend {
+    position: absolute; top: 10px; right: 10px; z-index: 10;
+    background: rgba(255,255,255,.92); border: 1px solid #ccc; border-radius: 6px;
+    padding: 8px 12px; font-size: 13px; line-height: 1.7;
+  }
+  #legend .dot  { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; border: 1px solid #999; }
+  #legend .line { display: inline-block; width: 22px; height: 0; margin-right: 6px; vertical-align: 3px; border-top: 3px solid; }
+  #legend .dashed { border-top-style: dashed; }
+  #statePanel { width: 330px; overflow: auto; border-left: 1px solid #ccc; padding: 8px; font-size: 13px; }
+  #statePanel table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  #statePanel th, #statePanel td { border: 1px solid #ddd; padding: 3px 6px; text-align: center; }
+  #statePanel th { background: #f5f5f5; }
+  #statePanel tr.hl { background: #fff3b0; }
+</style>
+</head>
+<body>
+<script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+<div id="toolbar">
+  <button id="stepBackBtn" title="Ein Event zurück">&#9194;</button>
+  <button id="playBtn" title="Abspielen/Pause">&#9654;</button>
+  <button id="stepFwdBtn" title="Ein Event vor">&#9193;</button>
+  <input type="range" id="slider" min="0" max="0" value="0">
+  <label><input type="checkbox" id="liveChk" checked> Live</label>
+  <span id="info">0 / 0</span>
+</div>
+<div id="main">
+  <div id="wrap">
+    <div id="legend">
+      <b>Knoten</b> (Label: id · I/E empfangen · S=storage · &uarr;=upward)<br>
+      <span class="dot" style="background:#ccc"></span> nicht informiert<br>
+      <span class="dot" style="background:#fd0"></span> informiert<br>
+      <span class="dot" style="background:red"></span> Initiator – Terminierung<br>
+      <span class="dot" style="background:#fff; border:2px solid #e33"></span> vom aktuellen Event betroffen<br>
+      <b>Kanten</b><br>
+      <span class="line" style="border-color:#848484; border-top-width:1px"></span> Netzkante<br>
+      <span class="line dashed" style="border-color:blue"></span> I-Nachricht unterwegs<br>
+      <span class="line dashed" style="border-color:green"></span> E-Nachricht (Echo) unterwegs<br>
+      <span class="line" style="border-color:#2a2"></span> Spannbaum (upward_node)
+    </div>
+    <div id="net" style="height:88vh"></div>
+  </div>
+  <div id="statePanel"></div>
+</div>
+<script type="module">
+const g = await fetch('/network').then(r => r.json());
+const key = (a, b) => [a, b].sort((x, y) => x - y).join('-');
+
+// ---------- Node-State (gespiegelt aus den LogEvents) ----------
+const counts = new Map();   // node_id -> {I, E}  (aus RECV gezählt)
+const state  = new Map();   // node_id -> {informed, storage, neigh_informed, upward, terminated}
+const getCounts = id => { if (!counts.has(id)) counts.set(id, { I: 0, E: 0 }); return counts.get(id); };
+const getState  = id => {
+  if (!state.has(id)) {
+    const n = g.nodes.find(n => n.id === id);
+    state.set(id, { informed: false, storage: n?.storage ?? null, neigh_informed: 0, upward: null, terminated: false });
+  }
+  return state.get(id);
+};
+
+let highlighted = null;     // Knoten des aktuellen Events
+
+function makeLabel(id) {
+  const c = getCounts(id), s = getState(id);
+  const up = s.upward === null ? '–' : s.upward;
+  return `${id}\nI:${c.I} E:${c.E}\nS:${s.storage ?? '?'} \u2191${up}`;
+}
+
+function updateNode(id) {
+  if (id === null || !g.nodes.some(n => n.id === id)) return;
+  const s = getState(id);
+  const bg = s.terminated ? 'red' : (s.informed ? '#fd0' : '#ccc');
+  nodes.update({
+    id, label: makeLabel(id),
+    color: { background: bg, border: id === highlighted ? '#e33' : '#777' },
+    borderWidth: id === highlighted ? 4 : 1
+  });
+}
+
+// ---------- Graph-Grundzustand ----------
+const baseNodes = g.nodes.map(n => ({ id: n.id, label: '', color: { background: '#ccc', border: '#777' }, borderWidth: 1 }));
+const baseEdges = [];
+const seenEdge = new Set();
+g.edges.forEach(e => {
+  const k = key(e.source, e.target);
+  if (!seenEdge.has(k)) {
+    seenEdge.add(k);
+    baseEdges.push({ id: k, from: e.source, to: e.target, width: 1, dashes: false, color: '#848484' });
+  }
+});
+
+const nodes = new vis.DataSet(baseNodes.map(n => ({ ...n })));
+const edges = new vis.DataSet(baseEdges.map(e => ({ ...e })));
+
+// Physik nur fürs initiale Layout, danach aus → verschobene Knoten bleiben liegen
+const network = new vis.Network(document.getElementById('net'), { nodes, edges }, {
+  physics: { stabilization: { iterations: 200 } },
+  interaction: { dragNodes: true }
+});
+network.once('stabilizationIterationsDone', () => network.setOptions({ physics: false }));
+g.nodes.forEach(n => updateNode(n.id));   // initiale Labels
+
+// ---------- State-Tabelle ----------
+const statePanel = document.getElementById('statePanel');
+function renderPanel() {
+  const rows = g.nodes.map(n => {
+    const s = getState(n.id), c = getCounts(n.id);
+    return `<tr class="${n.id === highlighted ? 'hl' : ''}">
+      <td>${n.id}</td><td>${s.informed ? '&#10003;' : '–'}</td><td>${s.storage ?? '?'}</td>
+      <td>${s.neigh_informed}</td><td>${s.upward ?? '–'}</td>
+      <td>${c.I}</td><td>${c.E}</td><td>${s.terminated ? '&#9632;' : ''}</td></tr>`;
+  }).join('');
+  statePanel.innerHTML = `<b>Node States</b><table>
+    <tr><th>id</th><th>inf</th><th>stor</th><th>n_inf</th><th>&uarr;</th><th>I</th><th>E</th><th>term</th></tr>${rows}</table>`;
+}
+
+// ---------- Event anwenden ----------
+const tree = new Set();
+function apply(ev) {
+  if (ev.kind === 'STATE') {
+    const s = getState(ev.node_id);
+    s.informed = ev.informed;
+    s.storage = ev.storage;
+    s.neigh_informed = ev.neigh_informed;
+    s.upward = ev.upward_node ? ev.upward_node.id : s.upward;
+    if (ev.upward_node) { const k = key(ev.node_id, ev.upward_node.id); tree.add(k); edges.update({ id: k, width: 4, color: '#2a2' }); }
+  } else if (ev.kind === 'SEND') {
+    const k = key(ev.from, ev.to);
+    if (edges.get(k)) edges.update({ id: k, dashes: true, color: ev.msgType === 'E' ? 'green' : 'blue' });
+  } else if (ev.kind === 'RECV') {
+    if (ev.msgType === 'I' || ev.msgType === 'E') getCounts(ev.node_id)[ev.msgType]++;
+    const k = key(ev.from, ev.to);
+    if (edges.get(k)) edges.update({ id: k, dashes: false, color: tree.has(k) ? '#2a2' : '#888' });
+  } else if (ev.kind === 'TERMINATION') {
+    getState(ev.node_id).terminated = true;
+  }
+  updateNode(ev.node_id);
+}
+
+// ---------- Zeitleiste ----------
+const events = [];
+let cursor = 0;            // Anzahl bereits angewendeter Events
+const slider      = document.getElementById('slider');
+const info        = document.getElementById('info');
+const liveChk     = document.getElementById('liveChk');
+const playBtn     = document.getElementById('playBtn');
+const stepBackBtn = document.getElementById('stepBackBtn');
+const stepFwdBtn  = document.getElementById('stepFwdBtn');
+
+function resetGraph() {
+  baseNodes.forEach(n => nodes.update({ ...n }));
+  baseEdges.forEach(e => edges.update({ ...e }));
+  tree.clear();
+  counts.clear();
+  state.clear();
+  cursor = 0;
+  g.nodes.forEach(n => updateNode(n.id));   // Labels/Farben neu aufbauen (I:0 E:0, S aus JSON)
+}
+
+/** Graph auf Zustand nach Event i bringen */
+function render(i) {
+  i = Math.max(0, Math.min(i, events.length));
+  if (i < cursor) resetGraph();                 // rückwärts: neu aufbauen
+  while (cursor < i) apply(events[cursor++]);   // vorwärts: nur Delta anwenden
+
+  // Hervorhebung: Knoten des aktuellen Events
+  const prev = highlighted;
+  const ev = events[cursor - 1];
+  highlighted = ev ? ev.node_id : null;
+  if (prev !== highlighted) updateNode(prev);
+  updateNode(highlighted);
+
+  slider.value = cursor;
+  const t = ev ? `+${ev.ts - events[0].ts} ms · ${ev.kind}${ev.msgType ? ' ' + ev.msgType : ''} ${ev.from ?? ''}→${ev.to ?? ''}` : '';
+  info.textContent = `${cursor} / ${events.length} ${t}`;
+  renderPanel();
+}
+
+// Slider ziehen → Live-Modus aus, zu Position springen
+slider.addEventListener('input', () => { liveChk.checked = false; stopPlayback(); render(+slider.value); });
+
+// Einzelschritt vor/zurück → Live-Modus aus
+function step(delta) {
+  liveChk.checked = false;
+  stopPlayback();
+  render(cursor + delta);
+}
+stepBackBtn.addEventListener('click', () => step(-1));
+stepFwdBtn.addEventListener('click', () => step(+1));
+
+// Pfeiltasten links/rechts als Shortcut
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft')  { e.preventDefault(); step(-1); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); step(+1); }
+});
+
+// Play/Pause: ab aktueller Position abspielen
+let timer = null;
+function stopPlayback() { clearInterval(timer); timer = null; playBtn.textContent = '\u25B6'; }
+playBtn.addEventListener('click', () => {
+  if (timer) { stopPlayback(); return; }
+  liveChk.checked = false;
+  if (cursor >= events.length) render(0);       // am Ende? von vorn
+  playBtn.textContent = '\u23F8';
+  timer = setInterval(() => {
+    if (cursor >= events.length) { stopPlayback(); return; }
+    render(cursor + 1);
+  }, 300);
+});
+
+// Live-Events sammeln; im Live-Modus sofort anzeigen
+const es = new EventSource('/events');
+es.onmessage = m => {
+  events.push(JSON.parse(m.data));
+  slider.max = events.length;
+  if (liveChk.checked) render(events.length);
+  else info.textContent = `${cursor} / ${events.length}`;
+};
+es.onerror = () => console.warn('SSE-Verbindung unterbrochen – Browser verbindet automatisch neu.');
+liveChk.addEventListener('change', () => { if (liveChk.checked) { stopPlayback(); render(events.length); } });
+
+renderPanel();
+</script>
+</body>
+</html>

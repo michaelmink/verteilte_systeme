@@ -8,6 +8,7 @@ import java.util.concurrent.*;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.example.Common.Address;
 import org.example.Common.LogEvent;
 
 
@@ -15,55 +16,44 @@ public class SetUpNode {
 
     private final Gson gson = new Gson();
     private DatagramSocket socket;
-    private Common.GraphData graph;
-    private Common.Node my_node;
-    private List<Common.Node> my_neighbor_nodes = new ArrayList<>();
-    private List<Common.Edge> my_edges = new ArrayList<>();
-    public NodeState node_state = new NodeState(false);
-    private Common.Node controller_node = new Common.Node(100, "ControllerNode", "127.0.0.1", 5005);
+    public NodeState node_state;
+    private int my_node_id;
+    private Common.Address my_node_addr;
+    private Common.Address controller_addr;
+    private List<Common.Address> my_neighbor_nodes;
+    
 
     // Constructor
-    SetUpNode(Integer node_id){
-        // read network.json and lookup ip, port and neighbor nodes/edges
-        // Assumption: edges are unidirectional but are always defined as two opposite edges yielding both direction
-        this.graph = Common.read_network();
-        this.my_node = get_node_from_id(node_id);
-        for (Common.Edge edge : graph.edges()){
-            if (edge.source() == node_id){
-                this.my_edges.add(edge);
-                this.my_neighbor_nodes.add(get_node_from_id(edge.target()));
-            }
-        }
-    }
-
-    public Common.Node get_node_from_id(Integer node_id){
-        for (Common.Node node : this.graph.nodes()){
-            if (node.id() == node_id){
-                return node;
-            }
-        }
-        System.out.println("Node " + node_id + " could not be found.");
-        return null;
+    SetUpNode(int my_node_id, Common.Address my_node_addr, int my_storage, Common.Address controller_addr, List<Common.Address> my_neighbor_nodes){
+        node_state = new NodeState(false, my_storage);
     }
 
     public static void main(String[] args) throws IOException{
-        Integer node_id = Integer.parseInt(args[0]);
-        SetUpNode node = new SetUpNode(node_id);
+        Integer my_node_id = Integer.parseInt(args[0]);
+        Common.Address my_node_addr = new Address().parse(args[1]);
+        int my_storage = Integer.parseInt(args[2]);
+        Common.Address controller_addr = new Address().parse(args[3]);
+        List<Common.Address> my_neighbor_nodes = new ArrayList<>();
+        for (int i=4; i<=args.length; i++){
+            Common.Address addr = new Address().parse(args[i]);
+            my_neighbor_nodes.add(addr);
+        }
+
+        SetUpNode node = new SetUpNode(my_node_id, my_node_addr, my_storage, controller_addr, my_neighbor_nodes);
         node.run();
     }
 
     public void run() throws IOException
     {
-        String log_prefix = "[" + my_node.id() + "] -> ";
+        String log_prefix = "[" + my_node_id + "] -> ";
         
         // print my parameters
-        System.out.println(log_prefix + "NodeId: " + my_node.id() + " (" + my_node.ip() + ":" + my_node.port() + ")");
-        System.out.println(log_prefix + "Neighbor Nodes: " + my_neighbor_nodes.stream().map(Common.Node::id).toList());
-        System.out.println(log_prefix + "Edges: " + my_edges);
+        System.out.println(log_prefix + "NodeId: " + my_node_id + " (" + my_node_addr.ip() + ":" + my_node_addr.port() + ")");
+        System.out.println(log_prefix + "Neighbor Nodes: " + my_neighbor_nodes.stream().map(Common.Address::port).toList());
 
         // create UDP socket
-        socket = new DatagramSocket(my_node.port());
-        System.out.println(log_prefix + " lausche auf UDP-Port " + my_node.port());
+        socket = new DatagramSocket(my_node_addr.port());
+        System.out.println(log_prefix + " lausche auf UDP-Port " + my_node_addr.port());
         
         byte[] buf = new byte[4096];
         // enter while loop
@@ -84,34 +74,45 @@ public class SetUpNode {
             Common.Message msg = gson.fromJson(json, Common.Message.class);
 
             switch (msg.type()){
-                case "I" -> handleExplorer(msg);
-                case "E" -> handleEcho(msg);
+                case "I" -> handleIE(msg);
+                case "E" -> handleIE(msg);
                 case "Start" -> handleStart(msg);
-                case "Result" -> handleResult(msg);
                 default -> System.out.println("Unbkannt: " + json);
             }
         }
     }
 
-    /** receive messages of type I*/
-    void handleExplorer(Common.Message msg){
+    /** receive messages of type I and E*/
+    void handleIE(Common.Message msg){
         // recv event
-        send(new LogEvent(my_node.id(), System.currentTimeMillis(), "RECV", msg.sender(), my_node.id(), "I", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node()), controller_node);
+        send(new LogEvent(my_node_id, System.currentTimeMillis(), "RECV", msg.sender_addr(), my_node_id, msg.type(), 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node_addr(), node_state.get_storage_sum()), controller_addr);
         
-        // set upward_node (if neigh_informed = 0)
-        if (node_state.get_neigh_informed() == 0){
-            node_state.set_upward_node(get_node_from_id(msg.sender()));
-            send(new LogEvent(my_node.id(), System.currentTimeMillis(), "STATE", -1, my_node.id(), "", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node()), controller_node);
+        // set upward_node (if not informed)
+        if (node_state.get_informed() == false){
+            node_state.set_upward_node_addr(msg.sender_addr());
+            send(new LogEvent(my_node_id, System.currentTimeMillis(), "STATE", -1, my_node_id, "", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node(), node_state.get_storage_sum()), controller_addr);
         }
 
         // state event: incr neigh_informed
         node_state.neigh_informed_incr();
-        send(new LogEvent(my_node.id(), System.currentTimeMillis(), "STATE", -1, my_node.id(), "", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node()), controller_node);
+        send(new LogEvent(my_node_id, System.currentTimeMillis(), "STATE", -1, my_node_id, "", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node(), node_state.get_storage_sum()), controller_addr);
+        
+        // state event: add storage from sender
+        node_state.add_to_storage(msg.value());
+        send(new LogEvent(my_node_id, System.currentTimeMillis(), "STATE", -1, my_node_id, "", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node(), node_state.get_storage_sum()), controller_addr);
 
         // decide if echo can be sent back to upward_node
         if (node_state.get_neigh_informed() == my_neighbor_nodes.size()){
-            Common.Message echo_msg = new Common.Message("E", my_node.id(), 0, null);
-            send(echo_msg, node_state.get_upward_node());
+            if (node_state.is_initiator()){
+                Common.Message echo_msg = new Common.Message("RESULT", my_node_addr, node_state.get_storage_sum(), null);
+                send(echo_msg, controller_addr);
+                send(new LogEvent(my_node_id, System.currentTimeMillis(), "RESULT", my_node_id, controller_addr, "", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node(), node_state.get_storage_sum()), controller_addr);
+            }
+            else {
+                Common.Message echo_msg = new Common.Message("E", my_node_addr, node_state.get_storage_sum(), null);
+                send(echo_msg, node_state.get_upward_node_addr());
+                send(new LogEvent(my_node_id, System.currentTimeMillis(), "SEND", my_node_id, node_state.get_upward_node_addr(), "E", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node(), node_state.get_storage_sum()), controller_addr);
+            }
         }
 
         // skip if node is already informed
@@ -121,43 +122,34 @@ public class SetUpNode {
 
         // update state
         node_state.set_informed(true);
-        send(new LogEvent(my_node.id(), System.currentTimeMillis(), "STATE", -1, my_node.id(), "", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node()), controller_node);
+        send(new LogEvent(my_node_id, System.currentTimeMillis(), "STATE", -1, my_node_id, "", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node(), node_state.get_storage_sum()), controller_addr);
+
         // forward I message
-        Common.Message outgoing_msg = new Common.Message("I", my_node.id(), 0, null);
-        broadcast_msg(outgoing_msg);
+        Common.Message outgoing_msg = new Common.Message("I", my_node_id, node_state.get_storage(), null);
+        broadcast_msg(outgoing_msg, msg.sender());
     }
 
-    /** Node should receive messages */
-    void handleEcho(Common.Message msg){
-        send(new LogEvent(my_node.id(), System.currentTimeMillis(), "RECV", msg.sender(), my_node.id(), "E", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node()), controller_node);
-        
-    }
 
     /** handle start messages */
     void handleStart(Common.Message incoming_msg){
         // send log to controller
-        send(new LogEvent(my_node.id(), System.currentTimeMillis(), "RECV", incoming_msg.sender(), my_node.id(), "Start", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node()), controller_node);
+        send(new LogEvent(my_node_id, System.currentTimeMillis(), "RECV", incoming_msg.sender(), my_node_id, "Start", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node(), node_state.get_storage_sum()), controller_addr);
 
         // update state
+        node_state.set_as_initiator();
         node_state.set_informed(true);
-        send(new LogEvent(my_node.id(), System.currentTimeMillis(), "STATE", -1, my_node.id(), "", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node()), controller_node);
+        send(new LogEvent(my_node_id, System.currentTimeMillis(), "STATE", -1, my_node_id, "", 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node(), node_state.get_storage_sum()), controller_addr);
         
         // forward I message
-        Common.Message outgoing_msg = new Common.Message("I", my_node.id(), 0, null);
-        broadcast_msg(outgoing_msg);
-    }
-
-    /** Node should receive messages */
-    void handleResult(Common.Message msg){
-
-        
+        Common.Message outgoing_msg = new Common.Message("I", my_node_id, 0, null);
+        broadcast_msg(outgoing_msg, incoming_msg.sender());
     }
 
     /** send message to node */
-    void send(Common.Message msg, Common.Node target){
+    void send(Common.Message msg, Common.Address target_addr){
         try {
             byte[] data = gson.toJson(msg).getBytes(StandardCharsets.UTF_8);
-            DatagramPacket p = new DatagramPacket(data, data.length, InetAddress.getByName(target.ip()), target.port());
+            DatagramPacket p = new DatagramPacket(data, data.length, InetAddress.getByName(target_addr.ip()), target_addr.port());
             socket.send(p);
         } catch (IOException e) {
             e.printStackTrace();
@@ -175,21 +167,20 @@ public class SetUpNode {
         }
     }
 
-    /** Node should broadcast messages */
-    void broadcast_msg(Common.Message msg){
-        for (Common.Node node : my_neighbor_nodes){
-            send(msg, node);
-            send(new LogEvent(my_node.id(), System.currentTimeMillis(), "SEND", my_node.id(), node.id(), msg.type(), 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node()), controller_node);
-        }
-    }
 
-    /** Node should broadcast messages except original sender*/
+    /** Node should broadcast messages except original sender and upward_node*/
     void broadcast_msg(Common.Message msg, int sender){
         for (Common.Node node : my_neighbor_nodes){
-            if (sender == node.id()){
+            if (node.id() == sender){
                 continue;
             }
+            if (node_state.has_upward_node()){
+                if (node.id() == node_state.get_upward_node().id()){
+                    continue;
+                }
+            }
             send(msg, node);
+            send(new LogEvent(my_node.id(), System.currentTimeMillis(), "SEND", my_node.id(), node.id(), msg.type(), 0, node_state.get_informed(), node_state.get_storage(), node_state.get_neigh_informed(), node_state.get_upward_node(), node_state.get_storage_sum()), controller_addr);
         }
     }
 

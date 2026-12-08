@@ -1,15 +1,41 @@
 {
-  "nodes": [
-    { "id": 0, "label": "Node A", "ip": "127.0.0.1", "port": 5000 },
-    { "id": 1, "label": "Node B", "ip": "127.0.0.1", "port": 5001 },
-    { "id": 2, "label": "Node C", "ip": "127.0.0.1", "port": 5002 }
+  "controller":
+    { "id": 50, "label": "Controller", "ip": "127.0.0.1", "port": 5050 }
+  ,
+    "nodes": [
+    { "id": 0, "label": "Node A", "ip": "127.0.0.1", "port": 5000, "storage": 741 },
+    { "id": 1, "label": "Node B", "ip": "127.0.0.1", "port": 5001, "storage": 152 },
+    { "id": 2, "label": "Node C", "ip": "127.0.0.1", "port": 5002, "storage": 389 },
+    { "id": 3, "label": "Node D", "ip": "127.0.0.1", "port": 5003, "storage": 623 },
+    { "id": 4, "label": "Node E", "ip": "127.0.0.1", "port": 5004, "storage": 97 },
+    { "id": 5, "label": "Node F", "ip": "127.0.0.1", "port": 5005, "storage": 505 },
+    { "id": 6, "label": "Node G", "ip": "127.0.0.1", "port": 5006, "storage": 268 },
+    { "id": 7, "label": "Node H", "ip": "127.0.0.1", "port": 5007, "storage": 834 },
+    { "id": 8, "label": "Node I", "ip": "127.0.0.1", "port": 5008, "storage": 46 },
+    { "id": 9, "label": "Node J", "ip": "127.0.0.1", "port": 5009, "storage": 911 }
   ],
   "edges": [
-    { "source": 0, "target": 1, "weight": 1 },
-    { "source": 0, "target": 2, "weight": 1 },
-    { "source": 1, "target": 0, "weight": 1 },
-    { "source": 1, "target": 2, "weight": 1 },
-    { "source": 2, "target": 0, "weight": 1 },
-    { "source": 2, "target": 1, "weight": 1 }
+    { "source": 0, "target": 1, "weight": 1 }, { "source": 1, "target": 0, "weight": 1 },
+    { "source": 1, "target": 2, "weight": 1 }, { "source": 2, "target": 1, "weight": 1 },
+    { "source": 2, "target": 3, "weight": 1 }, { "source": 3, "target": 2, "weight": 1 },
+    { "source": 3, "target": 4, "weight": 1 }, { "source": 4, "target": 3, "weight": 1 },
+    { "source": 4, "target": 5, "weight": 1 }, { "source": 5, "target": 4, "weight": 1 },
+    { "source": 5, "target": 6, "weight": 1 }, { "source": 6, "target": 5, "weight": 1 },
+    { "source": 6, "target": 7, "weight": 1 }, { "source": 7, "target": 6, "weight": 1 },
+    { "source": 7, "target": 8, "weight": 1 }, { "source": 8, "target": 7, "weight": 1 },
+    { "source": 8, "target": 9, "weight": 1 }, { "source": 9, "target": 8, "weight": 1 },
+    { "source": 9, "target": 0, "weight": 1 }, { "source": 0, "target": 9, "weight": 1 },
+    { "source": 0, "target": 2, "weight": 1 }, { "source": 2, "target": 0, "weight": 1 },
+    { "source": 1, "target": 3, "weight": 1 }, { "source": 3, "target": 1, "weight": 1 },
+    { "source": 2, "target": 4, "weight": 1 }, { "source": 4, "target": 2, "weight": 1 },
+    { "source": 3, "target": 5, "weight": 1 }, { "source": 5, "target": 3, "weight": 1 },
+    { "source": 4, "target": 6, "weight": 1 }, { "source": 6, "target": 4, "weight": 1 },
+    { "source": 5, "target": 7, "weight": 1 }, { "source": 7, "target": 5, "weight": 1 },
+    { "source": 6, "target": 8, "weight": 1 }, { "source": 8, "target": 6, "weight": 1 },
+    { "source": 7, "target": 9, "weight": 1 }, { "source": 9, "target": 7, "weight": 1 },
+    { "source": 8, "target": 0, "weight": 1 }, { "source": 0, "target": 8, "weight": 1 },
+    { "source": 9, "target": 1, "weight": 1 }, { "source": 1, "target": 9, "weight": 1 },
+    { "source": 0, "target": 5, "weight": 1 }, { "source": 5, "target": 0, "weight": 1 },
+    { "source": 2, "target": 7, "weight": 1 }, { "source": 7, "target": 2, "weight": 1 }
   ]
 }

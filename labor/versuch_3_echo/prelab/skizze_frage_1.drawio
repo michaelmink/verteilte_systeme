@@ -1,0 +1,51 @@
+<mxfile host="65bd71144e">
+    <diagram id="YJ6Pz_QFVoiChW9QyBYF" name="Page-1">
+        <mxGraphModel dx="1243" dy="494" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="850" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="Qx77Ys1gqXECSI3ci2Ry-6" edge="1" parent="1" source="Qx77Ys1gqXECSI3ci2Ry-1" style="edgeStyle=none;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="Qx77Ys1gqXECSI3ci2Ry-5">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Qx77Ys1gqXECSI3ci2Ry-7" connectable="0" parent="Qx77Ys1gqXECSI3ci2Ry-6" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;" value="Send" vertex="1">
+                    <mxGeometry relative="1" x="0.3692" y="-2" as="geometry">
+                        <mxPoint x="-29" y="-2" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Qx77Ys1gqXECSI3ci2Ry-8" edge="1" parent="1" source="Qx77Ys1gqXECSI3ci2Ry-1" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0;exitY=1;exitDx=0;exitDy=0;curveGeometry=1;curved=1;entryX=1;entryY=1;entryDx=0;entryDy=0;innerLoopWaypoints=1;" target="Qx77Ys1gqXECSI3ci2Ry-1">
+                    <mxGeometry relative="1" x="-0.2605" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="260" y="118.30000000000001"/>
+                            <mxPoint x="260" y="190"/>
+                            <mxPoint x="350" y="190"/>
+                            <mxPoint x="350" y="118.30000000000001"/>
+                        </Array>
+                        <mxPoint x="310" y="200" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Qx77Ys1gqXECSI3ci2Ry-9" connectable="0" parent="Qx77Ys1gqXECSI3ci2Ry-8" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;" value="(Teil-) Algorithmus" vertex="1">
+                    <mxGeometry relative="1" x="0.0733" y="2" as="geometry">
+                        <mxPoint x="-16" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Qx77Ys1gqXECSI3ci2Ry-1" parent="1" style="ellipse;whiteSpace=wrap;html=1;shapeInside=1;" value="Node" vertex="1">
+                    <mxGeometry height="80" width="80" x="260" y="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="Qx77Ys1gqXECSI3ci2Ry-3" edge="1" parent="1" source="Qx77Ys1gqXECSI3ci2Ry-2" style="edgeStyle=none;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="Qx77Ys1gqXECSI3ci2Ry-1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="Qx77Ys1gqXECSI3ci2Ry-4" connectable="0" parent="Qx77Ys1gqXECSI3ci2Ry-3" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];inheritText=1;" value="Event" vertex="1">
+                    <mxGeometry relative="1" x="-0.0833" y="3" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="Qx77Ys1gqXECSI3ci2Ry-2" parent="1" style="ellipse;whiteSpace=wrap;html=1;shapeInside=1;" value="Node" vertex="1">
+                    <mxGeometry height="80" width="80" x="60" y="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="Qx77Ys1gqXECSI3ci2Ry-5" parent="1" style="ellipse;whiteSpace=wrap;html=1;shapeInside=1;" value="Node" vertex="1">
+                    <mxGeometry height="80" width="80" x="470" y="50" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>
