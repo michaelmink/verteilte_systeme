@@ -39,7 +39,7 @@
       <b>Knoten</b> (Label: id · I/E empfangen · S=storage · &uarr;=upward)<br>
       <span class="dot" style="background:#ccc"></span> nicht informiert<br>
       <span class="dot" style="background:#fd0"></span> informiert<br>
-      <span class="dot" style="background:red"></span> Initiator – Terminierung<br>
+      <span class="dot" style="background:red"></span> Initiator – RESULT (Endsumme in Infozeile)<br>
       <span class="dot" style="background:#fff; border:2px solid #e33"></span> vom aktuellen Event betroffen<br>
       <b>Kanten</b><br>
       <span class="line" style="border-color:#848484; border-top-width:1px"></span> Netzkante<br>
@@ -54,6 +54,11 @@
 <script type="module">
 const g = await fetch('/network').then(r => r.json());
 const key = (a, b) => [a, b].sort((x, y) => x - y).join('-');
+
+// Address-Objekt {ip, port} -> Knoten-id (aus network.json)
+const idByAddr = new Map(g.nodes.map(n => [`${n.ip}:${n.port}`, n.id]));
+const nid = addr => addr ? idByAddr.get(`${addr.ip}:${addr.port}`) ?? null : null;
+const fmtAddr = addr => addr ? (nid(addr) ?? `${addr.ip}:${addr.port}`) : '';
 
 // ---------- Node-State (gespiegelt aus den LogEvents) ----------
 const counts = new Map();   // node_id -> {I, E}  (aus RECV gezählt)
@@ -131,16 +136,17 @@ function apply(ev) {
     s.informed = ev.informed;
     s.storage = ev.storage;
     s.neigh_informed = ev.neigh_informed;
-    s.upward = ev.upward_node ? ev.upward_node.id : s.upward;
-    if (ev.upward_node) { const k = key(ev.node_id, ev.upward_node.id); tree.add(k); edges.update({ id: k, width: 4, color: '#2a2' }); }
+    const upId = nid(ev.upward_node);
+    s.upward = upId ?? s.upward;
+    if (upId !== null) { const k = key(ev.node_id, upId); tree.add(k); edges.update({ id: k, width: 4, color: '#2a2' }); }
   } else if (ev.kind === 'SEND') {
-    const k = key(ev.from, ev.to);
+    const k = key(nid(ev.from), nid(ev.to));
     if (edges.get(k)) edges.update({ id: k, dashes: true, color: ev.msgType === 'E' ? 'green' : 'blue' });
   } else if (ev.kind === 'RECV') {
     if (ev.msgType === 'I' || ev.msgType === 'E') getCounts(ev.node_id)[ev.msgType]++;
-    const k = key(ev.from, ev.to);
+    const k = key(nid(ev.from), nid(ev.to));
     if (edges.get(k)) edges.update({ id: k, dashes: false, color: tree.has(k) ? '#2a2' : '#888' });
-  } else if (ev.kind === 'TERMINATION') {
+  } else if (ev.kind === 'RESULT' || ev.kind === 'TERMINATION') {
     getState(ev.node_id).terminated = true;
   }
   updateNode(ev.node_id);
@@ -180,7 +186,7 @@ function render(i) {
   updateNode(highlighted);
 
   slider.value = cursor;
-  const t = ev ? `+${ev.ts - events[0].ts} ms · ${ev.kind}${ev.msgType ? ' ' + ev.msgType : ''} ${ev.from ?? ''}→${ev.to ?? ''}` : '';
+  const t = ev ? `+${ev.ts - events[0].ts} ms · ${ev.kind}${ev.msgType ? ' ' + ev.msgType : ''} ${fmtAddr(ev.from)}→${fmtAddr(ev.to)}${ev.kind === 'RESULT' ? ` · Σ=${ev.storage_sum}` : ''}` : '';
   info.textContent = `${cursor} / ${events.length} ${t}`;
   renderPanel();
 }

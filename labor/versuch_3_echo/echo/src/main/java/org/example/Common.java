@@ -9,40 +9,45 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Vector;
+
 
 public class Common {
 
     // Address Definition
     record Address(String ip, int port) {
-        Address parse(String str){
+        static Address parse(String str){
             String[] p = str.split(":");
             return new Address(p[0], Integer.parseInt(p[1]));
         }
     }
 
+    // Storage key:value
+    record StorageKey(Integer storage, Integer node_id){};
+
     // Message Definition
-    record Message(String type, Common.Address sender_addr, int value, String txt) {}   // type: "I" (Explorer) oder "E" (Echo)
+    record Message(String type, Common.Address sender_addr, int value, String txt, Vector<StorageKey> top5) {}   // type: "I" (Explorer) oder "E" (Echo)
 
     // Log Event
     // kind: "SEND", "RECV", "STATE"
-    record LogEvent(int node_id, long ts, String kind, int from, int to, String msgType, long value, boolean informed, int storage, int neigh_informed, Common.Node upward_node, int storage_sum) {}
+    record LogEvent(int node_id, long ts, String kind, Address from, Address to, String msgType, long value, boolean informed, int storage, int neigh_informed, Address upward_node, int storage_sum, Vector<StorageKey> top5) {}
 
-    // 1. Die Baupläne exakt passend zu deiner network.json
+    // Definitions in mynet.json
     public record Node(int id, String label, String ip, int port, int storage) {}
     record Edge(int source, int target, int weight) {}
     record GraphData(Node controller, List<Node> nodes, List<Edge> edges) {}
 
     /**
-     * Read Network Definition as per network.json
+     * Read Network Definition from network.json
      * */
     public static GraphData read_network(){
         Gson gson = new Gson();
 
         // 3. Datei sauber aus src/main/resources laden
-        InputStream inputStream = Common.class.getClassLoader().getResourceAsStream("network.json");
+        InputStream inputStream = Common.class.getClassLoader().getResourceAsStream("mynet.json");
 
         if (inputStream == null) {
-            System.err.println("Fehler: network.json wurde im resources-Ordner nicht gefunden!");
+            System.err.println("Fehler: mynet.json wurde im resources-Ordner nicht gefunden!");
             return null;
         }
 
@@ -51,7 +56,7 @@ public class Common {
             GraphData graph = gson.fromJson(reader, GraphData.class);
 
             // Check Anforderung 2: Kantenanzahl >=2N & <3N, [2N, 3N[
-            if (!(graph.edges().size() >= 2*graph.nodes().size() && graph.edges().size() < 3*graph.nodes().size())){
+            if (!(graph.edges().size()/2 >= 2*graph.nodes().size() && graph.edges().size()/2 <= 3*graph.nodes().size())){
                 System.out.println("WARNING: Anforderung 2 nicht erfuellt.");
             }
 

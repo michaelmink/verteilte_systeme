@@ -13,6 +13,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Scanner;
 import java.util.concurrent.CopyOnWriteArrayList;
+
+import org.example.Common.Address;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -30,6 +33,10 @@ public class Controller {
     // offene SSE-Verbindungen + Backlog für Browser, die später verbinden
     private final List<OutputStream> sseClients = new CopyOnWriteArrayList<>();
     private final List<String> eventBacklog = new CopyOnWriteArrayList<>();
+
+    // counter for I- and E-messages
+    private int count_i = 0;
+    private int count_e = 0;
  
     public static void main(String[] args) throws IOException {
         System.out.println("Deployment of Simulation of Distributed Network.");
@@ -42,6 +49,7 @@ public class Controller {
         }
 
         // Kanten ausgeben
+        System.out.println("Anzahl Kanten: " + graph.edges().size()/2);
         for (Common.Edge edge : graph.edges()) {
             System.out.println("Kante: " + edge.source() + " -> " + edge.target() + " (Gewicht: " + edge.weight() + ")");
         }
@@ -56,24 +64,17 @@ public class Controller {
 
         // Frage nach Initiator Knoten
         Scanner scanner = new Scanner(System.in);
-        String ip_address;
-        int port;
-        System.out.println("Gib den Initiator-Knoten an (IP und Port):");
-        System.out.println("IP Address: ");
-        ip_address = scanner.next();
-        System.out.println("Port: ");
-        port = scanner.nextInt();
+        System.out.print("Initiator-Knoten (IP:Port) [Enter = 127.0.0.1:5000]: ");
+        String in_addr = scanner.nextLine().trim();
+        if (in_addr.isEmpty()) in_addr = "127.0.0.1:5000";
         scanner.close();
         
-        // TODO: 
-        // use hard coded values for now
-        ip_address = "127.0.0.1";
-        port = 5000;
+        Common.Address initiator_addr = Address.parse(in_addr);
 
         // create UDP socket
         DatagramSocket socket = new DatagramSocket(graph.controller().port());
         // send start message
-        controller.send_start(socket, ip_address, port);
+        controller.send_start(socket, initiator_addr);
         // receiver loop
         controller.receiver_loop(socket);
     }
@@ -95,6 +96,9 @@ public class Controller {
                 if (obj.has("kind")) {
                     // LogEvent
                     Common.LogEvent log = gson.fromJson(obj, Common.LogEvent.class);
+                    // count messages
+                    if (log.msgType().equals("I") && log.kind().equals("SEND")){count_i++;}
+                    if (log.msgType().equals("E") && log.kind().equals("SEND")){count_e++;}
                     // to console
                     System.out.println(log);
                     // to file
@@ -106,6 +110,14 @@ public class Controller {
                 } else if (obj.has("type") && "RESULT".equals(obj.get("type").getAsString())) {
                     Common.Message res = gson.fromJson(obj, Common.Message.class);
                     System.out.println("FINAL RESULT: " + res.value());
+                    System.out.println("Anzahl I-Nachrichten: " + count_i);
+                    System.out.println("Anzahl E-Nachrichten: " + count_e);
+                    System.out.println("TOP-5 Speicherplatzverbraucher:");
+                    if (res.top5() != null) {
+                        for (Common.StorageKey e : res.top5()) {
+                            System.out.println("  Node " + e.node_id() + ": " + e.storage());
+                        }
+                    }
                 } else {
                     System.out.println("Unbekannte Nachricht: " + json);
                 }
@@ -126,7 +138,7 @@ public class Controller {
 
         server.createContext("/network", exchange -> {
             byte[] body;
-            try (var in = Common.class.getClassLoader().getResourceAsStream("network.json")) {
+            try (var in = Common.class.getClassLoader().getResourceAsStream("mynet.json")) {
                 body = in.readAllBytes();
             }
             exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
@@ -168,14 +180,14 @@ public class Controller {
 
 
     /** send message to node */
-    public void send_start(DatagramSocket socket, String ip_address, int port) throws SocketException{
+    public void send_start(DatagramSocket socket, Common.Address initiator_addr) throws SocketException{
         
         // Define Start Message
-        Common.Message msg = new Common.Message("Start", 100, 0, "");
+        Common.Message msg = new Common.Message("Start", initiator_addr, 0, "", null);
         
         try {
             byte[] data = gson.toJson(msg).getBytes(StandardCharsets.UTF_8);
-            DatagramPacket p = new DatagramPacket(data, data.length, InetAddress.getByName(ip_address), port);
+            DatagramPacket p = new DatagramPacket(data, data.length, InetAddress.getByName(initiator_addr.ip()), initiator_addr.port());
             socket.send(p);
         } catch (IOException e) {
             e.printStackTrace();
